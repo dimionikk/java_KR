@@ -25,6 +25,21 @@ public class EmployeeDao {
         return employees;
     }
 
+    public List<Employee> findByDepartment(int deptno) throws SQLException {
+        String sql = "SELECT empno, ename, job, mgr, hiredate, sal, comm, deptno "
+                + "FROM emp WHERE deptno = ? ORDER BY empno";
+        List<Employee> employees = new ArrayList<>();
+        try (PreparedStatement statement = Database.getConnection().prepareStatement(sql)) {
+            statement.setInt(1, deptno);
+            try (ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    employees.add(readEmployee(resultSet));
+                }
+            }
+        }
+        return employees;
+    }
+
     public int nextEmpno() throws SQLException {
         String sql = "SELECT COALESCE(MAX(empno), 0) + 1 AS next_empno FROM emp";
         try (PreparedStatement statement = Database.getConnection().prepareStatement(sql);

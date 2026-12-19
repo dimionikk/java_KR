@@ -15,6 +15,18 @@ public class DepartmentDao {
                 + "FROM dept d LEFT JOIN emp e ON e.deptno = d.deptno "
                 + "GROUP BY d.deptno, d.dname, d.loc "
                 + "ORDER BY d.deptno";
+        return readDepartments(sql);
+    }
+
+    public List<Department> findAllSortedByEmployeeCount() throws SQLException {
+        String sql = "SELECT d.deptno, d.dname, d.loc, COUNT(e.empno) AS employee_count "
+                + "FROM dept d LEFT JOIN emp e ON e.deptno = d.deptno "
+                + "GROUP BY d.deptno, d.dname, d.loc "
+                + "ORDER BY employee_count DESC, d.deptno";
+        return readDepartments(sql);
+    }
+
+    private List<Department> readDepartments(String sql) throws SQLException {
         List<Department> departments = new ArrayList<>();
         try (PreparedStatement statement = Database.getConnection().prepareStatement(sql);
              ResultSet resultSet = statement.executeQuery()) {
