@@ -35,8 +35,7 @@ public class MainWindow {
         stage.setScene(new Scene(tabPane, 900, 550));
         stage.show();
 
-        loadEmployees();
-        loadDepartments();
+        loadAll();
     }
 
     private VBox createEmployeePane() {
@@ -49,10 +48,19 @@ public class MainWindow {
         addEmployeeColumn("Комісійні", "comm");
         addEmployeeColumn("Підрозділ", "deptno");
 
-        Button refreshButton = new Button("Оновити");
-        refreshButton.setOnAction(event -> loadEmployees());
+        Button addButton = new Button("Додати");
+        addButton.setOnAction(event -> addEmployee());
 
-        HBox buttons = new HBox(10, refreshButton);
+        Button editButton = new Button("Редагувати");
+        editButton.setOnAction(event -> editEmployee());
+
+        Button deleteButton = new Button("Видалити");
+        deleteButton.setOnAction(event -> deleteEmployee());
+
+        Button refreshButton = new Button("Оновити");
+        refreshButton.setOnAction(event -> loadAll());
+
+        HBox buttons = new HBox(10, addButton, editButton, deleteButton, refreshButton);
         VBox pane = new VBox(10, buttons, employeeTable);
         pane.setPadding(new Insets(10));
         VBox.setVgrow(employeeTable, Priority.ALWAYS);
@@ -65,10 +73,19 @@ public class MainWindow {
         addDepartmentColumn("Місто", "loc");
         addDepartmentColumn("Кількість працівників", "employeeCount");
 
-        Button refreshButton = new Button("Оновити");
-        refreshButton.setOnAction(event -> loadDepartments());
+        Button addButton = new Button("Додати");
+        addButton.setOnAction(event -> addDepartment());
 
-        HBox buttons = new HBox(10, refreshButton);
+        Button editButton = new Button("Редагувати");
+        editButton.setOnAction(event -> editDepartment());
+
+        Button deleteButton = new Button("Видалити");
+        deleteButton.setOnAction(event -> deleteDepartment());
+
+        Button refreshButton = new Button("Оновити");
+        refreshButton.setOnAction(event -> loadAll());
+
+        HBox buttons = new HBox(10, addButton, editButton, deleteButton, refreshButton);
         VBox pane = new VBox(10, buttons, departmentTable);
         pane.setPadding(new Insets(10));
         VBox.setVgrow(departmentTable, Priority.ALWAYS);
@@ -87,6 +104,11 @@ public class MainWindow {
         departmentTable.getColumns().add(column);
     }
 
+    private void loadAll() {
+        loadEmployees();
+        loadDepartments();
+    }
+
     private void loadEmployees() {
         try {
             employeeTable.getItems().setAll(employeeDao.findAll());
@@ -100,6 +122,93 @@ public class MainWindow {
             departmentTable.getItems().setAll(departmentDao.findAll());
         } catch (SQLException e) {
             Messages.showError("Не вдалося завантажити підрозділи", e.getMessage());
+        }
+    }
+
+    private void addEmployee() {
+        try {
+            EmployeeForm form = new EmployeeForm(departmentDao.findAll(), employeeDao.nextEmpno());
+            form.showAndWait();
+            loadAll();
+        } catch (SQLException e) {
+            Messages.showError("Не вдалося відкрити форму", e.getMessage());
+        }
+    }
+
+    private void editEmployee() {
+        Employee selected = employeeTable.getSelectionModel().getSelectedItem();
+        if (selected == null) {
+            Messages.showError("Працівника не вибрано", "Виберіть працівника в таблиці.");
+            return;
+        }
+        try {
+            EmployeeForm form = new EmployeeForm(selected, departmentDao.findAll());
+            form.showAndWait();
+            loadAll();
+        } catch (SQLException e) {
+            Messages.showError("Не вдалося відкрити форму", e.getMessage());
+        }
+    }
+
+    private void deleteEmployee() {
+        Employee selected = employeeTable.getSelectionModel().getSelectedItem();
+        if (selected == null) {
+            Messages.showError("Працівника не вибрано", "Виберіть працівника в таблиці.");
+            return;
+        }
+        try {
+            String text = "Видалити працівника " + selected.getEname() + "?";
+            int subordinates = employeeDao.countDirectSubordinates(selected.getEmpno());
+            if (subordinates > 0) {
+                text = text + "\nУ нього є прямі підлеглі (" + subordinates + "). "
+                        + "Вони і всі їхні підлеглі теж будуть видалені.";
+            }
+            if (!Messages.confirm(text)) {
+                return;
+            }
+            employeeDao.delete(selected.getEmpno());
+            loadAll();
+        } catch (SQLException e) {
+            Messages.showError("Не вдалося видалити працівника", e.getMessage());
+        }
+    }
+
+    private void addDepartment() {
+        DepartmentForm form = new DepartmentForm();
+        form.showAndWait();
+        loadAll();
+    }
+
+    private void editDepartment() {
+        Department selected = departmentTable.getSelectionModel().getSelectedItem();
+        if (selected == null) {
+            Messages.showError("Підрозділ не вибрано", "Виберіть підрозділ у таблиці.");
+            return;
+        }
+        DepartmentForm form = new DepartmentForm(selected);
+        form.showAndWait();
+        loadAll();
+    }
+
+    private void deleteDepartment() {
+        Department selected = departmentTable.getSelectionModel().getSelectedItem();
+        if (selected == null) {
+            Messages.showError("Підрозділ не вибрано", "Виберіть підрозділ у таблиці.");
+            return;
+        }
+        if (!Messages.confirm("Видалити підрозділ " + selected.getDname() + "?")) {
+            return;
+        }
+        try {
+            departmentDao.delete(selected.getDeptno());
+            loadAll();
+        } catch (SQLException e) {
+            if ("23503".equals(e.getSQLState())) {
+                Messages.showError("Не вдалося видалити підрозділ",
+                        "У підрозділі є працівники. Спочатку переведіть їх в інший підрозділ або видаліть.");
+            } else {
+                Messages.showError("Не вдалося видалити підрозділ", e.getMessage());
+            }
         }
     }
 }
